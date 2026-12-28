@@ -1,0 +1,105 @@
+"""Recomputed MSA–TRIZ aging spring benchmark, 2026-12-26.
+Requires Python 3, NumPy and SciPy. Run in the file's directory.
+No historical numerical table is claimed. No interval arithmetic is used.
+"""
+import csv
+import math
+from pathlib import Path
+import numpy as np
+from scipy.integrate import solve_ivp
+from scipy.optimize import brentq
+from scipy.special import gamma, gammaincc, jv
+
+OUT = Path(__file__).resolve().parent
+P_VALUES=(0.5,1.,2.,3.)
+EPS_VALUES=(0.2,0.1,0.05)
+END_EXPONENT=75.
+RTOL=2e-11
+ATOL=2e-12
+FINE_RTOL=2e-13
+FINE_ATOL=2e-14
+A0=np.array([1.,0.]) # two fundamental solutions
+V0=np.array([0.,1.])
+I=np.stack([A0,V0])
+
+def moment(j,t,p,eps):
+    h=(j+1)/p
+    return gamma(h)*gammaincc(h,eps*t**p)/(p*eps**h)
+
+def s(t,p,eps):
+    return moment(0,t,p,eps/2)
+
+def phase_time(target,p,eps):
+    return brentq(lambda t:s(t,p,eps)-target,0.,(2*END_EXPONENT/eps)**(1/p),xtol=1e-11)
+
+def direct(tstop,p,eps,rtol,atol,checkpoints=None,events=None):
+    def f(t,y):
+        q,v=y.reshape(2,2)
+        return np.stack([v,-math.exp(-eps*t**p)*q]).ravel()
+    sol=solve_ivp(f,(0,tstop),I.ravel(),method='DOP853',rtol=rtol,atol=atol,t_eval=checkpoints,events=events)
+    if not sol.success: raise RuntimeError(sol.message)
+    return sol
+
+def zero_1(t,y):return y[0]
+def zero_2(t,y):return y[1]
+
+def hybrid(p,eps,t_switch,tstop,rtol,atol):
+    sol=direct(t_switch,p,eps,rtol,atol)
+    q,v=sol.y[:,-1].reshape(2,2)
+    a=q-t_switch*v
+    def f(t,y):
+        a,b=y.reshape(2,2)
+        q=a+t*b
+        k=math.exp(-eps*t**p)
+        return np.stack([t*k*q,-k*q]).ravel()
+    sol2=solve_ivp(f,(t_switch,tstop),np.stack([a,v]).ravel(),method='DOP853',rtol=rtol,atol=atol)
+    if not sol2.success:raise RuntimeError(sol2.message)
+    return sol2.y[:,-1].reshape(2,2),sol.nfev+sol2.nfev
+
+def check_sign(x,y):
+    return int(math.copysign(1,x)!=math.copysign(1,y)) if x!=0 and y!=0 else int(x!=y)
+
+def write_csv(name,rows):
+    with (OUT/name).open('w',encoding='utf-8',newline='') as f:
+        w=csv.DictWriter(f,fieldnames=list(rows[0]))
+        w.writeheader()
+        for row in rows:
+            w.writerow({k:(format(v,'.16g') if isinstance(v,(float,np.floating)) else v) for k,v in row.items()})
+
+def run():
+    summary=[]; convergence=[]; cutoffs=[]
+    for p in P_VALUES:
+        for eps in EPS_VALUES:
+            t_k=eps**(-1/p)
+            t1=phase_time(1.,p,eps)
+            t01=phase_time(.1,p,eps)
+            t001=phase_time(.01,p,eps)
+            T=(END_EXPONENT/eps)**(1/p)
+            times=sorted(set([t_k,t1,t01,t001,T]))
+            if max(times)>T:raise ValueError('Final time too short.')
+            baseline=direct(T,p,eps,RTOL,ATOL,times)
+            fine=direct(T,p,eps,FINE_RTOL,FINE_ATOL,times,events=[zero_1,zero_2])
+            q,b=fine.y[:,-1].reshape(2,2); a=q-T*b
+            H,nfev_h=hybrid(p,eps,t01,T,RTOL,ATOL)
+            Hfine,nfev_hfine=hybrid(p,eps,t01,T,FINE_RTOL,FINE_ATOL)
+            b_direct=baseline.y[2:,-1]
+            a_direct=baseline.y[:2,-1]-T*b_direct
+            # Unit normalized vector on the bounded-release line (first coordinate >=0).
+            bounded=np.array([b[1],-b[0]])/np.linalg.norm(b)
+            if bounded[0]<0: bounded=-bounded
+            # Evaluate coefficients on an exact benchmark for p=1 only.
+            exact=np.array([-jv(1,2/eps),jv(0,2/eps)]) if p==1 else None
+            i0=moment(0,T,p,eps); i1=moment(1,T,p,eps); i2=moment(2,T,p,eps)
+            last=[float(ev[ev>0][-1]) if len(ev[ev>0]) else float('nan') for ev in fine.t_events]
+            counts=[len(ev[ev>0]) for ev in fine.t_events]
+            summary.append(dict(p=p,epsilon=eps,remaining_phase_initial=s(0,p,eps),t_stiffness_e_fold=t_k,t_phase_1=t1,t_phase_0p1=t01,t_phase_0p01=t001,phase1_over_e_fold=t1/t_k,terminal_cutoff_T=T,beta1=b[0],beta2=b[1],bounded_a_unit=bounded[0],bounded_v_unit=bounded[1],observed_last_zero_a=last[0],observed_last_zero_v=last[1],observed_positive_zeros_a=counts[0],observed_positive_zeros_v=counts[1]))
+            convergence.append(dict(p=p,epsilon=eps,direct_A1=a[0],direct_A2=a[1],direct_B1=b[0],direct_B2=b[1],hybrid_A1=Hfine[0,0],hybrid_A2=Hfine[0,1],hybrid_B1=Hfine[1,0],hybrid_B2=Hfine[1,1],beta_max_direct_tolerance_difference=np.max(np.abs(b-b_direct)),beta_max_hybrid_tolerance_difference=np.max(np.abs(Hfine[1]-H[1])),beta_max_fine_hybrid_direct_difference=np.max(np.abs(Hfine[1]-b)),alpha_max_fine_hybrid_direct_difference=np.max(np.abs(Hfine[0]-a)),determinant_fine_hybrid=np.linalg.det(Hfine),determinant_fine_direct=np.linalg.det(np.stack([a,b])),exact_beta1_p1=exact[0] if exact is not None else '',exact_beta2_p1=exact[1] if exact is not None else '',beta_max_fine_direct_exact_difference=np.max(np.abs(b-exact)) if exact is not None else '',beta_max_fine_hybrid_exact_difference=np.max(np.abs(Hfine[1]-exact)) if exact is not None else '',analytic_tail_bound_B1=i0+i1,analytic_tail_bound_B2=i1,analytic_tail_bound_A1=i1+i2,analytic_tail_bound_A2=i2,direct_nfev=baseline.nfev,hybrid_nfev=nfev_h,direct_fine_nfev=fine.nfev,hybrid_fine_nfev=nfev_hfine))
+            for label,t in [('stiffness_e_fold',t_k),('remaining_phase_1',t1),('remaining_phase_0p1',t01),('remaining_phase_0p01',t001),('terminal_cutoff',T)]:
+                approx=fine.y[2:,times.index(t)]
+                cutoffs.append(dict(p=p,epsilon=eps,cutoff=label,time=t,remaining_phase=s(t,p,eps),velocity_a=approx[0],velocity_v=approx[1],reference_beta1=b[0],reference_beta2=b[1],max_abs_terminal_velocity_error=np.max(np.abs(approx-b)),wrong_signs_basis_releases=check_sign(approx[0],b[0])+check_sign(approx[1],b[1]),analytic_tail_bound_B1=moment(0,t,p,eps)+moment(1,t,p,eps),analytic_tail_bound_B2=moment(1,t,p,eps)))
+            print(f'p={p:g} eps={eps:g} t1={t1:.8g} beta={b} last={last} diff={convergence[-1]["beta_max_fine_hybrid_direct_difference"]:.2e}',flush=True)
+    write_csv('Aging_Spring_Results.txt',summary)
+    write_csv('Aging_Spring_Convergence.txt',convergence)
+    write_csv('Aging_Spring_Cutoff_Benchmark.txt',cutoffs)
+
+if __name__=='__main__':run()

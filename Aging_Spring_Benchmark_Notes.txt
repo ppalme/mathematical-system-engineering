@@ -1,0 +1,101 @@
+AGING SPRING: MSA–TRIZ NUMERICAL BENCHMARKS
+Technical supplement for a blog post | 26 December 2026 | UTF-8 plain text
+
+PROVENANCE AND SCOPE
+This supplement is a NEW reproducible numerical experiment based on the mathematical system architecture recorded in our chat and in MSA-TRIZ_Research_Handbook_v1.0.pdf, page 14. The original numerical tables from the earlier chat could not be recovered. The values below must not be identified as those earlier historical results or as results of Christopher D. Long or other challenge participants. Parameter choices and numerical cutoff rules were selected for this rerun. The objective is to test decision-specific representations, not to claim an original solution of a research conjecture or a new renormalization-group theorem.
+
+1. MATHEMATICAL SYSTEM AND EXACT MECHANISMS
+Generalized aging spring: x″(t) + exp(−εtᵖ)x(t) = 0, t ≥ 0, p > 0, ε > 0.
+Let k(t) = exp(−εtᵖ), ω(t) = √k(t), x(0) = a, x′(0) = v.
+LaTeX: x^{\prime\prime}(t)+e^{-\varepsilon t^p}x(t)=0
+
+Representation 1 — remaining-phase clock.
+s(t) = ∫ₜ^∞ exp(−εuᵖ/2) du = (1/p)(2/ε)^(1/p) Γ(1/p, εtᵖ/2), where Γ is the upper incomplete gamma function.
+The stiffness e-fold time is t_k = ε^(−1/p). Define t₁ by s(t₁) = 1 if s(0) > 1, and analogously define t₀.₁ and t₀.₀₁. These are phase-exhaustion markers, not universal last-zero times. The physical oscillator is not periodic at late times.
+LaTeX: s(t)=\frac{1}{p}\left(\frac{2}{\varepsilon}\right)^{1/p}\Gamma\!\left(\frac1p,\frac{\varepsilon t^p}{2}\right)
+
+Representation 2 — tangent intercept and slope.
+A(t) = x(t) − tx′(t); B(t) = x′(t).
+A′ = tk(t)(A+tB); B′ = −k(t)(A+tB).
+The transformed system has integrable coefficients and trace zero. A and B converge, and x(t) = A∞ + tB∞ + o(1). The determinant of the limiting transfer matrix is 1, by Liouville’s formula. Terminal velocities of the two basis releases (a,v) = (1,0) and (0,1) are β₁ and β₂. By linearity:
+B∞ = β₁a + β₂v. Bounded ⇔ B∞ = 0. Positive/negative B∞ determines the direction of eventual drift. A bounded release can be selected as a unit vector parallel to (β₂,−β₁).
+LaTeX: B_\infty=\beta_1a+\beta_2v,\qquad x(t)=A_\infty+tB_\infty+o(1)
+
+TRIZ diagnosis: stiffness decay, phase depletion and terminal drift are distinct events or decisions. Trying to extract them from a single time coordinate confuses their thresholds. Change the clock for transition and the state representation for linear drift. Keep the original ODE as a verification reference.
+
+2. NUMERICAL PROTOCOL
+Grid: p ∈ {0.5, 1, 2, 3}, ε ∈ {0.2, 0.1, 0.05}; 12 parameter pairs; two independent releases per pair. All t and state variables are dimensionless in this normalization.
+Methods: (i) direct integration of (x,x′) to T; (ii) hybrid integration of (x,x′) until s(t)=0.1, followed by (A,B) to T. Both use SciPy DOP853 (SciPy 1.17.0, NumPy 2.3.5). Standard tolerances rtol=2e−11, atol=2e−12; fine tolerances rtol=2e−13, atol=2e−14. T=(75/ε)^(1/p), so k(T)=exp(−75). Fine direct velocities at T serve as numerical reference, not certified exact truth. The included script solves both fundamental initial conditions as a single four-dimensional system.
+Independent mathematical check: at p=1, s=(2/ε)exp(−εt/2), and x(t)=C J₀(s)+D Y₀(s). The exact terminal coefficients are β₁=−J₁(2/ε), β₂=J₀(2/ε), by matching at t=0 and the small-s Bessel asymptotics. Numerical values from scipy.special.jv are used for this comparison.
+LaTeX: \beta_1=-J_1(2/\varepsilon),\quad\beta_2=J_0(2/\varepsilon)
+
+3. PRIMARY NUMERICAL RESULTS (rounded for publication)
+p      ε        t_k          t₁           t₁/t_k       β₁            β₂
+--------------------------------------------------------------------------------
+0.5    0.2      25           5520.68      220.827         +0.0178778    -0.0080643
+0.5    0.1      100          32297.6      322.976         -0.0081793    +0.0037397
+0.5    0.05     400          176888       442.22          -0.0035007    +0.0023054
+1      0.2      5            23.0259      4.60517         -0.0434727    -0.2459358
+1      0.1      10           59.9146      5.99146         -0.0668331    +0.1670247
+1      0.05     20           147.555      7.37776         -0.1260383    +0.0073669
+2      0.2      2.23607      2.06039      0.921432        -0.5182650    -0.4303623
+2      0.1      3.16228      3.62001      1.14475         +0.1596833    -0.5619795
+2      0.05     4.47214      6.01797      1.34566         +0.4940115    +0.1582337
+3      0.2      1.70998      0.943186     0.551578        -0.8724106    -0.0098056
+3      0.1      2.15443      1.48143      0.68762         -0.7340398    -0.3621480
+3      0.05     2.71442      2.18682      0.805633        -0.3786287    -0.6547717
+The full precision CSV-format text file contains s(0), s=0.1 and s=0.01 time markers, the normalized bounded-release line, final integration time, and detected positive zeros.
+
+4. DECISION BENCHMARK: WHEN IS VELOCITY A GOOD APPROXIMATION TO TERMINAL DRIFT?
+For each cutoff t, use x′(t) as the estimate of B∞ for the basis releases. Compare it with the fine numerical reference x′(T). The sign error count is across all 24 releases. The velocity error for each parameter pair is the maximum absolute error over its two releases; the following column reports the median of those 12 maxima, then the largest of them. This is not a test of arbitrary initial conditions, especially near the bounded-release line.
+Cutoff                         Wrong signs/24   Median max error    Worst max error
+-----------------------------------------------------------------------------------
+stiffness_e_fold                9/24                0.592423            0.820765
+remaining_phase_1               5/24                0.263315            0.621977
+remaining_phase_0p1             1/24              0.00645448           0.0170263
+remaining_phase_0p01            0/24             0.000121513         0.000343977
+terminal_cutoff                 0/24                       0                   0
+The terminal-cutoff row is zero by construction, because that row defines the numerical reference.
+Interpretation: On this grid, the phase clock yields a useful stopping criterion for drift estimation. Using s=0.01 rather than the stiffness e-fold time reduces the worst observed absolute error from 0.820765 to 0.000343977 (about 2,386-fold) and the observed wrong signs from 9 to 0. This compares different stopping times, not equal computational budgets. It does not establish a universal error bound at fixed s or improved computational speed. It also does not replace integration with a closed-form predictor for arbitrary p.
+
+5. CROSS-VERIFICATION AND NUMERICAL CONVERGENCE
+Max |β_direct(fine)−β_direct(standard)| over all pairs: 1.811e-11
+Max |β_hybrid(fine)−β_hybrid(standard)|: 1.812e-11
+Max |β_hybrid(fine)−β_direct(fine)|: 1.021e-14
+Max |A_hybrid(fine)−A_direct(fine)|: 4.746e-11
+Max hybrid transfer determinant deviation from 1: 3.945e-12
+Max direct transfer determinant deviation from 1: 3.944e-12
+Max β_direct(fine) difference from exact p=1 Bessel coefficient: 3.822e-14
+Max β_hybrid(fine) difference from exact p=1 Bessel coefficient: 3.953e-14
+These are empirical differences, not rigorous solver error bounds. In particular, both coordinate systems share the direct integration stage before switching, so agreement does not independently verify the error accumulated in that stage.
+
+RHS evaluations (sum over 12 four-dimensional integrations):
+                         Standard tolerance   Fine tolerance
+Direct                       198672                 361134
+Hybrid                       199284                 353880
+RHS counts are an operation-count proxy only. The hybrid does not show a robust evaluation-count advantage across these two tolerance settings. No wall-clock speedup or accelerated human learning has been established by this experiment.
+
+6. ANALYTIC TAIL CONTROL
+Let E(t)=(x′(t)^2+k(t)x(t)^2)/2. For t>0, E′=k′(t)x(t)^2/2≤0. Thus |x′(t)|≤D=√(a²+v²) and |x(t)|≤|a|+Dt. Integrate |B′| and |A′| over [T,∞).
+Define I_j(T)=∫_T^∞ u^j exp(−εuᵖ)du=(1/p)ε^(−(j+1)/p)Γ((j+1)/p,εTᵖ).
+Then |B∞−B(T)|≤|a|I_0(T)+D I_1(T), and |A∞−A(T)|≤|a|I_1(T)+D I_2(T).
+LaTeX: |B_\infty-B(T)|\le |a|I_0(T)+\sqrt{a^2+v^2}I_1(T)
+The largest analytic velocity-tail bound for the two unit basis releases on the grid at T is 3.765e-22. The largest corresponding intercept-tail bound is 8.709e-16. These are evaluations of rigorous mathematical tail inequalities for the exact trajectory, computed using ordinary floating point. They do NOT include error from finite-time numerical integration or rounding, and their decimal evaluations are not directed-rounded enclosures.
+A rigorous sign certificate would combine a validated finite-time integration enclosure with an outward-rounded tail bound. Only if the resulting error δ satisfies |b|>δ can the sign be certified from an approximate terminal velocity b.
+
+7. EXAMPLE: A VERY LATE ZERO AFTER PHASE EXHAUSTION
+For p=3, ε=0.2, the velocity release (a,v)=(0,1) has numerical β₂≈−0.00980557. No positive zero was detected before the numerical cutoff T≈7.21125. The hybrid constants predict a late linear crossing at −A∞/B∞≈118.4729, versus t₁≈0.943186. This is an asymptotic numerical crossing estimate, not a root verified by the event detector. It illustrates why the remaining-phase clock is not an exact last-crossing criterion.
+
+8. WHAT HAS AND HAS NOT BEEN ESTABLISHED
+Established analytically: remaining-phase transformation, exact p=1 Bessel case, intercept/slope representation, bounded-release line, transfer determinant, and tail inequalities.
+Observed computationally: grid-dependent cutoff errors and signs, matching direct/hybrid coefficients, p=1 exact-solution agreement, and the numerical crossing example. Event detection gives observed zeros within [0,T]; it is not a verified complete zero count or proof that no later root exists.
+Not established: general uniform small-ε asymptotics, a novel RG connection formula, rigorous global numerical certification, superiority at equal runtime, acceleration of human learning, or priority over other authors. For learning acceleration, a controlled comprehension study is needed.
+
+Suggested blog wording: “A fresh, reproducible numerical study of the MSA–TRIZ representation of the generalized aging spring evaluated 12 (p, ε) pairs and both fundamental initial releases. The largest observed velocity prediction error decreased from 0.820765 at the stiffness e-fold time to 0.000344 at remaining phase 0.01; sign disagreements fell from 9 of 24 to 0 of 24 relative to the fine integration reference. These are finite-grid observations, not universal guarantees or evidence of faster solving at equal cost.”
+
+9. COMPANION FILES AND REPRODUCTION
+Aging_Spring_Results.txt — CSV-format primary data; one row per parameter pair.
+Aging_Spring_Convergence.txt — CSV-format coordinate comparison, tolerance checks, exact p=1 cross-check, analytic tail bounds and RHS counts.
+Aging_Spring_Cutoff_Benchmark.txt — CSV-format 60 rows, 5 cutoff rules per parameter pair. “wrong_signs_basis_releases” counts disagreements in the two basis terminal velocities relative to the fine direct reference.
+Aging_Spring_Reproduction_Code.txt — Python source. Rename it reproduce.py and run python reproduce.py in a writable directory with NumPy and SciPy installed. Output values may differ slightly by platform or library version.
+Floating-point NaN in observed_last_zero means no positive zero was detected before T, not that no positive zero exists. Blank Bessel comparison fields indicate p≠1. All β, A, and B values given numerically approximate their corresponding limiting quantities; T is finite.
