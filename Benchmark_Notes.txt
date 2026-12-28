@@ -1,0 +1,23 @@
+AGING SPRING: RUNTIME–ACCURACY BENCHMARK | 28 December 2026
+
+This is a new reproducible benchmark of a reconstructed matched Bessel–Magnus algorithm, not a reproduction of the 26 December eight-case table or a test of Christopher D. Long's implementation. The original study's exact code, case list and matching choices were not available in the public report. Source: https://ppalme.wordpress.com/wp-content/uploads/2026/12/aging_spring_mathematical_system_architecture_improved_solution.pdf
+
+Problem: x'' + exp(-epsilon*t^p)x=0, with both initial releases (1,0) and (0,1) integrated jointly.
+
+Grid: p=0.5,1,2,3 crossed with epsilon=0.2,0.05,0.02; additionally p=1,2,3 with epsilon=0.005. Fifteen pairs. DOP853 rtol=1e-5,1e-7,1e-9, atol=0.01*rtol. One added setting rtol=1e-10 for p=.5, epsilon=.02, measured in a second timing pass. Matched solver maximum phase panel widths 4,1,.25; endpoint integration rtol=1e-11, atol=1e-13. If the phase at t=1 is <=4, the algorithm falls back to direct DOP853 at rtol=1e-10. The fallback is not counted as matched transport. The exact p=1 Bessel formula is a distinct baseline, not an MSA speedup.
+
+Common terminal output: choose t_* with remaining phase z(t_*)=1, w_*=omega(t_*), and T=(70/epsilon)^(1/p). Compute the two-by-two map from (x(0),x'(0)) to (sqrt(w_*)[x(T)-(T-t_*)x'(T)], x'(T)/sqrt(w_*)). Its exact determinant is one. Error is relative Frobenius norm against the numerical reference. Terminal velocity coefficients beta_i are also recorded in physical coordinates. Tight DOP853 (rtol=2e-13, atol=2e-15) serves as reference for p!=1 and is cross-checked at 2e-12; p=1 uses the exact Bessel solution evaluated with floating-point special functions. Maximum reference-refinement difference is 2.633e-9 in relative Frobenius norm; these differences are NOT rigorous error enclosures.
+
+Timing: Python 3.12.16; NumPy 2.3.5; SciPy 1.17.0; Linux x86_64; CPU reported Intel Xeon Platinum 8573C. Single process; BLAS and OMP thread cap 1. Three runs per setting after basic warm-up. The median, minimum and maximum wall-clock times are recorded; timing includes parameter setup, gamma inversions, Bessel evaluations, quadrature, matrix transport and both endpoint integrations. No plots, file I/O or reference calculation are included in a solver timing. Fixed sequential order; the tight added DOP853 setting was measured later. Timing is machine-dependent and is not a statistically controlled randomized performance study.
+
+Equal-target comparisons select the fastest tested setting meeting the stated empirical relative error; they do not optimize every possible tolerance, panel width or alternative integrator. For p=.5, epsilon=.02 and 20,000 radians of initial remaining phase, direct DOP853 at rtol=1e-10 measured a 1.5007e-7 relative error in 5.899 s, while Bessel-Magnus with maximum panel width 4 measured 1.8377e-7 in 0.03776 s: about 156 times faster on this run. The original method is not globally superior. For p=2 and p=3 short-phase cases DOP853 won when both true methods met target 1e-6.
+
+Data:
+- Benchmark_Raw.csv: 95 rows (90 primary configurations, 4 exact p=1 timing baselines, 1 additional tight direct setting).
+- Benchmark_References.csv: 15 rows, including convergence comparison, terminal matrices, physical beta, and analytic tail bounds.
+- Benchmark_Equal_Target.csv: 45 rows (15 cases x 3 thresholds). Blank cells indicate no qualifying tested setting or fallback exclusion.
+- benchmark.py: run python benchmark.py to reproduce the full sweep; machine timing naturally varies.
+- summarize.py: run after benchmark.py to regenerate equal-target data.
+- create_figures.py: run after benchmark.py and summarize.py to regenerate figures (Matplotlib required).
+
+Analytic tails: the energy E=(x'^2+kx^2)/2 is nonincreasing. Let D=sqrt(a^2+v^2), I_j(T)=integral_T^infty t^j exp(-epsilon*t^p)dt. Then |B_inf-x'(T)| <= |a|I_0+D I_1; |A_inf-(x(T)-Tx'(T))| <= |a|I_1+D I_2. At the chosen T, the largest computed analytic bound across cases and releases is about 1.78e-18 for B and 2.25e-11 for unshifted A; these are floating-point evaluations of analytic inequalities, not validated total error estimates. This does not certify computed velocities near the bounded line.
